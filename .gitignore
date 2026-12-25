@@ -8,6 +8,9 @@ inventory/*
 # Files for you only: passwords, root CA and exported history
 local/
 
+# Local documentation, not for GitHub
+SOP-monitoring-installatie.md
+
 # Ansible runtime files
 *.retry
 

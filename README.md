@@ -57,6 +57,16 @@ The server runs outside the clusters. It keeps working, and warns, when a cluste
 
 Running `site.yml` again is safe. **Back up `local/`** (passwords and root CA); it is never in git.
 
+## Dashboards in Grafana
+
+| Dashboard | Shows |
+|---|---|
+| **Overview** (home page) | Status of nodes, apps and alerts; trends of CPU, temperature, memory, storage and network |
+| **Nodes** | Trends per Raspberry Pi |
+| **Cluster** | One cluster: apps, storage, namespaces |
+
+The files are in `roles/grafana/files/dashboards/`. After a change, run `site.yml`. The colour limits in the dashboards are fixed; `monitoring_limits` does not change them.
+
 ## Connect a cluster
 
 Add the name to `monitoring_clusters` and run `site.yml`. Then let [vmagent](https://docs.victoriametrics.com/victoriametrics/vmagent/) in the cluster send its metrics:

@@ -57,6 +57,16 @@ De server draait buiten de clusters. Hij blijft werken, en waarschuwt, als een c
 
 `site.yml` opnieuw draaien kan altijd veilig. **Maak een back-up van `local/`** (wachtwoorden en root-CA); die map staat nooit in git.
 
+## Dashboards in Grafana
+
+| Dashboard | Toont |
+|---|---|
+| **Overview** (startpagina) | Status van nodes, apps en meldingen; trends van CPU, temperatuur, geheugen, opslag en netwerk |
+| **Nodes** | Trends per Raspberry Pi |
+| **Cluster** | Eén cluster: apps, opslag, namespaces |
+
+De bestanden staan in `roles/grafana/files/dashboards/`. Draai na een wijziging `site.yml`. De kleurgrenzen in de dashboards staan vast; `monitoring_limits` verandert ze niet.
+
 ## Een cluster aansluiten
 
 Zet de naam in `monitoring_clusters` en draai `site.yml`. Laat daarna [vmagent](https://docs.victoriametrics.com/victoriametrics/vmagent/) in het cluster de metingen versturen:
