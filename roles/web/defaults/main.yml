@@ -1,0 +1,11 @@
+---
+# Folder on the server with the page for the display
+web_display_dir: /var/www/monitoring-display
+
+# Validity of the https certificate. Browsers accept at most 825 days.
+# site.yml renews it when fewer than web_certificate_renew_days are left.
+web_certificate_days: 800
+web_certificate_renew_days: 90
+
+# Source of the page for the display, in this repository
+web_display_source: "{{ role_path }}/files/display"

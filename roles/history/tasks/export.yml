@@ -1,0 +1,61 @@
+---
+- name: Read the version
+  ansible.builtin.include_tasks: version.yml
+
+- name: Export the history
+  block:
+    # noqa: a module would load the whole file into memory
+    - name: Write the history to a file on the server   # noqa: command-instead-of-module
+      ansible.builtin.command:
+        argv:
+          - curl
+          - --silent
+          - --show-error
+          - --fail
+          - --get
+          - --data-urlencode
+          - 'match[]={__name__!=""}'
+          - --data-urlencode
+          - "start={{ ('-' ~ history_days ~ 'd') if history_days | int > 0 else '0' }}"
+          - --output
+          - "{{ history_remote_file }}"
+          - "{{ history_url }}/api/v1/export/native"
+      async: 7200
+      poll: 5
+      changed_when: false
+
+    - name: Read the size of the file
+      ansible.builtin.stat:
+        path: "{{ history_remote_file }}"
+        get_checksum: false
+      register: history_stat
+      failed_when: not history_stat.stat.exists or history_stat.stat.size < 100
+
+    - name: Read the time
+      ansible.builtin.command: date +%Y-%m-%d_%H%M
+      register: history_date
+      changed_when: false
+
+    - name: Create the folder on your computer
+      ansible.builtin.file:
+        path: "{{ history_dir }}"
+        state: directory
+        mode: "0700"
+      delegate_to: localhost
+
+    - name: Copy the file to your computer
+      ansible.builtin.fetch:
+        src: "{{ history_remote_file }}"
+        dest: "{{ history_dir }}/{{ inventory_hostname }}_{{ history_date.stdout }}_{{ history_version }}.native"
+        flat: true
+      register: history_fetch
+
+  always:
+    - name: Remove the file from the server
+      ansible.builtin.file:
+        path: "{{ history_remote_file }}"
+        state: absent
+
+- name: Show the result
+  ansible.builtin.debug:
+    msg: "{{ history_fetch.dest }} ({{ history_stat.stat.size | human_readable }})"

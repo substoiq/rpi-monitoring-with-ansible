@@ -1,0 +1,37 @@
+---
+# Install the monitoring server and the agents on other Raspberry Pis:
+#   ansible-playbook -i inventory/<name>.yml site.yml
+# Running it again is safe: only what changed is applied.
+
+- name: Check the inventory and the Raspberry Pis
+  hosts: monitoring_server:monitored_pis
+  tasks:
+    - name: Check settings
+      ansible.builtin.import_role:
+        name: monitoring
+        tasks_from: check
+
+- name: Install the agent on the other Raspberry Pis
+  hosts: monitored_pis
+  become: true
+  roles:
+    - node_exporter
+
+- name: Install the monitoring server
+  hosts: monitoring_server
+  become: true
+  roles:
+    - node_exporter
+    - victoriametrics
+    - grafana
+    - web
+    - role: kiosk
+      when: kiosk_enabled
+
+- name: Test the monitoring server from your computer
+  hosts: monitoring_server
+  tasks:
+    - name: Test the server
+      ansible.builtin.import_role:
+        name: monitoring
+        tasks_from: test

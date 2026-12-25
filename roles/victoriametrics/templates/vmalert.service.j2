@@ -1,0 +1,28 @@
+# Managed by Ansible
+[Unit]
+Description=vmalert (alert rules)
+Wants=victoria-metrics.service
+After=victoria-metrics.service
+
+[Service]
+User=victoriametrics
+Group=victoriametrics
+{# blackhole: alerts are only stored, for the display and Grafana. To send
+   messages later, replace it with -notifier.url of an Alertmanager. #}
+ExecStart=/opt/victoriametrics/{{ victoriametrics_version }}/vmalert-prod \
+    -httpListenAddr=127.0.0.1:{{ monitoring_vmalert_port }} \
+    -rule=/etc/victoriametrics/alerts.yml \
+    -datasource.url=http://127.0.0.1:{{ monitoring_victoriametrics_port }} \
+    -remoteWrite.url=http://127.0.0.1:{{ monitoring_victoriametrics_port }} \
+    -remoteRead.url=http://127.0.0.1:{{ monitoring_victoriametrics_port }} \
+    -notifier.blackhole
+Environment=GOMEMLIMIT=100MiB
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,144 @@
+---
+# --- Root CA on your computer -----------------------------------------------
+- name: Look for the root CA on your computer
+  ansible.builtin.stat:
+    path: "{{ monitoring_ca_dir }}/ca.crt"
+  register: web_ca
+  delegate_to: localhost
+  become: false
+
+- name: Check that a folder of your own holds a root CA
+  ansible.builtin.assert:
+    that: web_ca.stat.exists or monitoring_ca_dir == monitoring_local_dir ~ '/ca'
+    fail_msg: "No ca.crt in {{ monitoring_ca_dir }}. Correct monitoring_ca_dir in your inventory."
+    quiet: true
+
+- name: Create a root CA on your computer
+  when: not web_ca.stat.exists
+  delegate_to: localhost
+  become: false
+  block:
+    - name: Create the folder for the root CA
+      ansible.builtin.file:
+        path: "{{ monitoring_ca_dir }}"
+        state: directory
+        mode: "0700"
+
+    - name: Create the private key of the root CA
+      community.crypto.openssl_privatekey:
+        path: "{{ monitoring_ca_dir }}/ca.key"
+        type: ECC
+        curve: secp256r1
+        mode: "0600"
+
+    - name: Create the signing request of the root CA
+      community.crypto.openssl_csr_pipe:
+        privatekey_path: "{{ monitoring_ca_dir }}/ca.key"
+        common_name: Homelab Root CA
+        use_common_name_for_san: false
+        basic_constraints: ["CA:TRUE"]
+        basic_constraints_critical: true
+        key_usage: [keyCertSign, cRLSign]
+        key_usage_critical: true
+      register: web_ca_csr
+
+    - name: Create the self-signed root certificate
+      community.crypto.x509_certificate:
+        path: "{{ monitoring_ca_dir }}/ca.crt"
+        csr_content: "{{ web_ca_csr.csr }}"
+        privatekey_path: "{{ monitoring_ca_dir }}/ca.key"
+        provider: selfsigned
+        selfsigned_not_after: "+3650d"
+        mode: "0644"
+
+# --- Certificate of the server ----------------------------------------------
+# The private key of the server never leaves the server; the key of the root
+# CA never leaves your computer.
+- name: Create the folder for the certificate
+  ansible.builtin.file:
+    path: /etc/nginx/tls
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Create the private key of the server
+  community.crypto.openssl_privatekey:
+    path: /etc/nginx/tls/monitoring.key
+    type: ECC
+    curve: secp256r1
+    mode: "0600"
+  notify: Reload nginx
+
+- name: Create the signing request of the server
+  community.crypto.openssl_csr_pipe:
+    privatekey_path: /etc/nginx/tls/monitoring.key
+    common_name: "{{ monitoring_hostname }}"
+    subject_alt_name: ["DNS:{{ monitoring_hostname }}"]
+    key_usage: [digitalSignature]
+    key_usage_critical: true
+    extended_key_usage: [serverAuth]
+  register: web_csr
+  changed_when: false
+
+- name: Look for an existing certificate
+  ansible.builtin.stat:
+    path: /etc/nginx/tls/monitoring.crt
+  register: web_certificate_file
+
+- name: Read the existing certificate
+  when: web_certificate_file.stat.exists
+  block:
+    - name: Read the certificate
+      ansible.builtin.slurp:
+        src: /etc/nginx/tls/monitoring.crt
+      register: web_certificate_old
+
+    - name: Read how long the certificate is valid
+      community.crypto.x509_certificate_info:
+        path: /etc/nginx/tls/monitoring.crt
+        valid_at:
+          renewal: "+{{ web_certificate_renew_days }}d"
+      register: web_certificate_info
+
+# An existing certificate is kept, unless the name or the root CA changed, or
+# it expires soon.
+- name: Sign the certificate with the root CA
+  community.crypto.x509_certificate_pipe:
+    content: "{{ (web_certificate_old.content | b64decode) if web_certificate_info.valid_at.renewal | default(false) else omit }}"
+    csr_content: "{{ web_csr.csr }}"
+    provider: ownca
+    ownca_path: "{{ monitoring_ca_dir }}/ca.crt"
+    ownca_privatekey_path: "{{ monitoring_ca_dir }}/ca.key"
+    ownca_not_after: "+{{ web_certificate_days }}d"
+  register: web_certificate
+  delegate_to: localhost
+  become: false
+
+- name: Install the certificate
+  ansible.builtin.copy:
+    content: "{{ web_certificate.certificate }}"
+    dest: /etc/nginx/tls/monitoring.crt
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload nginx
+
+# node-exporter reads this file; an alert follows 30 days before the end.
+- name: Read the end date of the certificate
+  community.crypto.x509_certificate_info:
+    path: /etc/nginx/tls/monitoring.crt
+  register: web_certificate_new
+
+- name: Publish the end date of the certificate as a metric
+  ansible.builtin.copy:
+    content: |
+      # HELP monitoring_certificate_expiry_timestamp_seconds End of the https certificate.
+      # TYPE monitoring_certificate_expiry_timestamp_seconds gauge
+      monitoring_certificate_expiry_timestamp_seconds {{ web_expiry }}
+    dest: /var/lib/prometheus/node-exporter/monitoring-certificate.prom
+    owner: root
+    group: root
+    mode: "0644"
+  vars:
+    web_expiry: "{{ ((web_certificate_new.not_after | to_datetime('%Y%m%d%H%M%SZ')) - ('1970-01-01 00:00:00' | to_datetime)).total_seconds() | int }}"

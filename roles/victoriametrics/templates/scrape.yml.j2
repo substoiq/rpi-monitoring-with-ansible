@@ -1,0 +1,14 @@
+# Managed by Ansible
+# Raspberry Pis outside a cluster. Clusters send their metrics themselves.
+global:
+  scrape_interval: {{ monitoring_interval }}
+
+scrape_configs:
+  - job_name: node-exporter
+    static_configs:
+{% for host in groups['monitoring_server'] | union(groups['monitored_pis'] | default([])) %}
+      - targets: ["{{ '127.0.0.1' if host in groups['monitoring_server'] else hostvars[host].ansible_host | default(host) }}:9100"]
+        labels:
+          cluster: "{{ monitoring_standalone_label }}"
+          node: "{{ host }}"
+{% endfor %}

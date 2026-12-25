@@ -1,0 +1,139 @@
+[English](README.md) | **Nederlands**
+
+# Monitoring voor Raspberry Pi-clusters met Ansible
+
+Maakt van één Raspberry Pi een lichte monitoringserver voor Kubernetes-clusters en andere Raspberry Pi's, met een overzicht op een touchscreen.
+
+- **VictoriaMetrics** bewaart de metingen (werkt als Prometheus, gebruikt minder geheugen)
+- **vmalert** controleert de regels voor meldingen
+- **Grafana** toont uitgebreide dashboards op `https://<monitoring_hostname>`
+- **Scherm**: status van nodes, apps en opslag; tik op een node voor de laatste 24 uur
+- **Historie** kun je exporteren en importeren, zodat je kunt overstappen op een andere Raspberry Pi
+
+```
+ cluster (vmagent) ──https + wachtwoord──┐
+                                         ▼
+ andere Raspberry Pi's ◄──leest── monitoringserver ──► scherm
+ (node-exporter)                         ▲
+                                         └── browser: Grafana
+```
+
+De server draait buiten de clusters. Hij blijft werken, en waarschuwt, als een cluster uitvalt.
+
+## Hardware
+
+| Onderdeel | Opmerking |
+|---|---|
+| Raspberry Pi 4 of 5, 4 GB | 2 GB kan ook, zonder scherm |
+| SSD, 120 GB, op een blauwe USB 3-poort | Geen SD-kaart of USB-stick: de database schrijft de hele dag |
+| Officiële voeding (Pi 4: 5,1 V, 3 A) | De Pi voedt ook de SSD en het scherm |
+| Netwerkkabel | |
+| Raspberry Pi Touch Display 7" (800x480) | Optioneel: `kiosk_enabled: false` |
+
+**Scherm aansluiten** (eerst de stroom eraf): de lintkabel van de printplaat van het scherm naar de **DSI**-poort van de Pi, en twee draden van die printplaat naar de GPIO-pinnen: `5V` op pin 2, `GND` op pin 6.
+
+## Installeren
+
+1. Installeer **Raspberry Pi OS Lite (64-bit, Trixie)** met SSH-toegang. Geef de Pi een vast IP-adres.
+2. Zet `monitoring_hostname` in je DNS, met dat adres.
+3. Op je computer:
+
+   ```bash
+   brew install ansible                                  # macOS
+   ansible-galaxy collection install -r requirements.yml
+   cp inventory/example.yml inventory/home.yml           # invullen; staat niet in git
+   ansible-playbook -i inventory/home.yml site.yml       # met -K als sudo een wachtwoord vraagt
+   ```
+
+4. Vertrouw de root-CA eenmalig: `local/ca/ca.crt`. Op macOS:
+
+   ```bash
+   sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain local/ca/ca.crt
+   ```
+
+   Heb je al een root-CA? Zet `monitoring_ca_dir` op de map ervan (`ca.crt` en `ca.key`).
+
+5. Log in op Grafana als `admin`; het wachtwoord staat in `local/grafana-admin.txt`.
+
+`site.yml` opnieuw draaien kan altijd veilig. **Maak een back-up van `local/`** (wachtwoorden en root-CA); die map staat nooit in git.
+
+## Een cluster aansluiten
+
+Zet de naam in `monitoring_clusters` en draai `site.yml`. Laat daarna [vmagent](https://docs.victoriametrics.com/victoriametrics/vmagent/) in het cluster de metingen versturen:
+
+| Instelling | Waarde |
+|---|---|
+| URL | `https://<monitoring_hostname>/ingest/api/v1/write` |
+| Gebruiker | de naam van het cluster; de server gebruikt die ook als label `cluster` |
+| Wachtwoord | `local/ingest-<cluster>.txt` |
+| CA | `ca.crt` van de root-CA |
+
+Wat het scherm nodig heeft:
+
+| Toont | Bron | Eis |
+|---|---|---|
+| Nodes | node-exporter op elke node | `job="node-exporter"` en `node="<naam van de node>"` |
+| Apps | Argo CD, service `argocd-metrics`, poort 8082 | |
+| Opslag | Longhorn, service `longhorn-backend`, poort 9500 | |
+| Meldingen over pods en nodes | kube-state-metrics | `honor_labels: true` |
+
+De melding "Cluster sends no metrics" begint 5 minuten nadat je de naam toevoegt, tot de eerste metingen binnenkomen.
+
+## Overstappen op een andere Raspberry Pi
+
+```bash
+ansible-playbook -i inventory/home.yml history-export.yml    # maakt local/history/<bestand>
+# Zet de nieuwe Raspberry Pi in de inventory (groep monitoring_server)
+# en laat monitoring_hostname in je DNS naar hem wijzen
+ansible-playbook -i inventory/home.yml site.yml
+ansible-playbook -i inventory/home.yml history-import.yml -e history_file=local/history/<bestand>
+```
+
+- Aan de clusters verandert niets: ze versturen naar de naam, niet naar het adres. Niet verstuurde metingen bewaren ze een tijd en sturen ze later na.
+- Alleen de laatste dagen exporteren: `-e history_days=7`. Twee keer importeren kan geen kwaad.
+- Gebruik aan beide kanten dezelfde `victoriametrics_version`; het exportformaat kan per versie verschillen.
+- Gegevens ouder dan `victoriametrics_retention` worden niet bewaard. Dashboards die je zelf in Grafana hebt gemaakt, zitten niet in de export.
+
+## Instellingen
+
+Alle instellingen staan in `roles/*/defaults/main.yml` en kun je overschrijven in de inventory. De handigste:
+
+| Instelling | Standaard | Betekenis |
+|---|---|---|
+| `victoriametrics_retention` | `30d` | Hoe lang de historie bewaard blijft |
+| `monitoring_limits` | 70 / 80 °C, ... | Grenzen voor kleuren en meldingen |
+| `kiosk_enabled` | `true` | Scherm aan of uit |
+| `kiosk_rotation` | `0` | `180` als het scherm ondersteboven zit |
+| `kiosk_display_overlay` | leeg | Driver voor een DSI-scherm dat niet wordt herkend |
+| `victoriametrics_version`, `grafana_version` | vastgezet | Aanpassen om te upgraden, daarna `site.yml` draaien |
+
+## Indeling van de repository
+
+```
+site.yml                Alles installeren of bijwerken
+history-export.yml      Historie opslaan op je computer
+history-import.yml      Opgeslagen historie toevoegen aan een server
+roles/monitoring/       Gedeelde instellingen, controles en de eindtest
+roles/node_exporter/    Meet een Raspberry Pi
+roles/victoriametrics/  Database, lijst van Raspberry Pi's, regels voor meldingen
+roles/grafana/          Grafana met dashboards
+roles/web/              nginx, https-certificaat en de schermpagina (files/display/)
+roles/kiosk/            Browser op volledig scherm
+roles/history/          Export en import
+tests/run-tests.sh      Tests zonder Raspberry Pi
+```
+
+## Problemen oplossen
+
+| Probleem | Oorzaak en oplossing |
+|---|---|
+| `No display found` | Kabel of stroomdraden van het scherm zitten los, of `kiosk_enabled` moet `false` zijn |
+| `your computer cannot reach https://...` | De DNS-regel voor `monitoring_hostname` ontbreekt of klopt niet |
+| Scherm blijft zwart | `sudo journalctl -u kiosk -b` op de Pi |
+| Scherm meldt *No connection to the database* | `sudo journalctl -u victoria-metrics -n 50` op de Pi |
+| *Power supply is too weak* | Gebruik de officiële voeding |
+| De schermpagina op je computer bekijken | `ssh -L 8080:127.0.0.1:8080 <gebruiker>@<pi>`, open dan `http://127.0.0.1:8080` |
+
+## Licentie
+
+[MIT](LICENSE)

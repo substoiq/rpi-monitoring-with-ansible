@@ -1,0 +1,13 @@
+# Managed by Ansible
+apiVersion: 1
+datasources:
+  - name: VictoriaMetrics
+    uid: victoriametrics
+    type: prometheus   # VictoriaMetrics speaks the Prometheus query language
+    access: proxy
+    url: http://127.0.0.1:{{ monitoring_victoriametrics_port }}
+    isDefault: true
+    jsonData:
+      httpMethod: POST
+      timeInterval: {{ monitoring_interval }}
+      manageAlerts: true   # shows the alert rules of vmalert

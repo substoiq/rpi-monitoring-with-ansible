@@ -1,0 +1,73 @@
+---
+- name: Check the file on your computer
+  ansible.builtin.stat:
+    path: "{{ history_file | expanduser }}"
+    get_checksum: false
+  register: history_local
+  delegate_to: localhost
+
+- name: Check that the file exists
+  ansible.builtin.assert:
+    that: history_file | length > 0 and history_local.stat.exists
+    fail_msg: "Name the file to import: -e history_file=local/history/<file> (from the folder of this repository)"
+    quiet: true
+
+- name: Read the version
+  ansible.builtin.include_tasks: version.yml
+
+- name: Check that the file fits this version
+  ansible.builtin.assert:
+    that: history_file.endswith('_' ~ history_version ~ '.native') or history_force | default(false) | bool
+    fail_msg: >-
+      This server runs {{ history_version }} and the file name shows another version. The format can differ
+      between versions: install the same victoriametrics_version first, or try it with -e history_force=true.
+    quiet: true
+
+- name: Import the history
+  block:
+    - name: Copy the file to the server
+      ansible.builtin.copy:
+        src: "{{ history_file | expanduser | realpath }}"
+        dest: "{{ history_remote_file }}"
+        mode: "0600"
+
+    - name: Add the history to the database   # noqa: command-instead-of-module
+      ansible.builtin.command:
+        argv:
+          - curl
+          - --silent
+          - --show-error
+          - --fail
+          - --request
+          - POST
+          - --upload-file
+          - "{{ history_remote_file }}"
+          - "{{ history_url }}/api/v1/import/native"
+      async: 7200
+      poll: 5
+      changed_when: true
+
+    # Otherwise graphs that were opened before still miss the imported period.
+    - name: Clear the query cache
+      ansible.builtin.uri:
+        url: "{{ history_url }}/internal/resetRollupResultCache"
+        method: POST
+
+  always:
+    - name: Remove the file from the server
+      ansible.builtin.file:
+        path: "{{ history_remote_file }}"
+        state: absent
+
+- name: Read the oldest measurement
+  ansible.builtin.uri:
+    url: "{{ history_url }}/api/v1/query?query={{ 'min(tfirst_over_time(up[1y]))' | urlencode }}"
+  register: history_oldest
+
+- name: Show the result
+  ansible.builtin.debug:
+    msg: >-
+      Imported. The history now starts at
+      {{ '%Y-%m-%d %H:%M' | strftime(history_oldest.json.data.result[0].value[1] | float) }}.
+      Data older than the retention time is not kept.
+  when: history_oldest.json.data.result | length > 0

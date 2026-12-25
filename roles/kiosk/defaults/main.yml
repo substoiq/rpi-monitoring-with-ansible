@@ -1,0 +1,11 @@
+---
+# Show the overview on a display that is connected to the monitoring server.
+# Set to false for a server without a display.
+kiosk_enabled: true
+
+# 180 when the display is mounted upside down
+kiosk_rotation: 0
+
+# The official Raspberry Pi displays are detected automatically. Other DSI
+# displays may need a line "dtoverlay=<value>" in config.txt.
+kiosk_display_overlay: ""

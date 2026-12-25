@@ -1,0 +1,38 @@
+---
+# Settings shared by all roles.
+
+# DNS name of the monitoring server. Required: set it in the inventory.
+monitoring_hostname: ""
+
+# Clusters that send metrics to this server (lowercase names)
+monitoring_clusters: []
+
+# Label "cluster" of Raspberry Pis that are not in a cluster
+monitoring_standalone_label: standalone
+
+# Time between two measurements
+monitoring_interval: 30s
+
+# Passwords, root CA and exported history on your computer (ignored by git)
+monitoring_local_dir: "{{ playbook_dir }}/local"
+
+# Folder with ca.crt and ca.key. The default folder gets a new root CA when it
+# is empty; any other folder must already hold one.
+monitoring_ca_dir: "{{ monitoring_local_dir }}/ca"
+
+# Limits for the colours on the display and for the alerts
+monitoring_limits:
+  temperature_warning: 70    # degrees Celsius; a Raspberry Pi 4 slows down at 80
+  temperature_critical: 80
+  cpu_warning: 85            # percent; display only
+  cpu_critical: 95
+  memory_warning: 85         # percent
+  memory_critical: 95
+  disk_warning: 80           # percent, also for the storage of a cluster
+  disk_critical: 90
+
+# Ports on 127.0.0.1 of the monitoring server
+monitoring_victoriametrics_port: 8428
+monitoring_vmalert_port: 8880
+monitoring_grafana_port: 3000
+monitoring_display_port: 8080

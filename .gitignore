@@ -1,0 +1,16 @@
+# macOS
+.DS_Store
+
+# Local inventories: contain your user name, host names and IP addresses
+inventory/*
+!inventory/example.yml
+
+# Files for you only: passwords, root CA and exported history
+local/
+
+# Ansible runtime files
+*.retry
+
+# Local tool files
+CLAUDE.*
+.claude/

@@ -1,0 +1,39 @@
+---
+# Runs on your computer: tests DNS, the certificate and the web server in one go.
+- name: "Test: Grafana answers on https://{{ monitoring_hostname }}"
+  ansible.builtin.uri:
+    url: "https://{{ monitoring_hostname }}/api/health"
+    ca_path: "{{ monitoring_ca_dir }}/ca.crt"
+    return_content: true
+  register: monitoring_health
+  delegate_to: localhost
+  until: monitoring_health.status == 200
+  retries: 6
+  delay: 5
+  failed_when: false
+
+- name: "Test: explain a failure"
+  ansible.builtin.assert:
+    that: monitoring_health.status == 200
+    fail_msg: >-
+      The server is installed, but your computer cannot reach
+      https://{{ monitoring_hostname }}: {{ monitoring_health.msg }}.
+      Usually the DNS entry is missing: {{ monitoring_hostname }} must point to the monitoring server.
+    quiet: true
+
+- name: "Test: the server receives metrics from every Raspberry Pi in the inventory"
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ monitoring_victoriametrics_port }}/api/v1/query?query={{ monitoring_query | urlencode }}"
+  vars:
+    monitoring_query: 'up{job="node-exporter",cluster="{{ monitoring_standalone_label }}"} == 1'
+  register: monitoring_up
+  until: monitoring_up.json.data.result | default([]) | length >= groups['monitoring_server'] | union(groups['monitored_pis'] | default([])) | length
+  retries: 12
+  delay: 10
+
+- name: Show what to do next
+  ansible.builtin.debug:
+    msg:
+      - "Grafana: https://{{ monitoring_hostname }} (user admin, password in {{ monitoring_local_dir }}/grafana-admin.txt)"
+      - "Password per cluster for sending metrics: {{ monitoring_local_dir }}/ingest-<cluster>.txt"
+      - "Back up {{ monitoring_local_dir }}, for example in your password manager."

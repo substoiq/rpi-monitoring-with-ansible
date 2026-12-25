@@ -1,0 +1,11 @@
+---
+history_dir: "{{ monitoring_local_dir }}/history"
+
+# Export only the last days; 0 exports everything
+history_days: 0
+
+# File to import; required for history-import.yml
+history_file: ""
+
+history_url: "http://127.0.0.1:{{ monitoring_victoriametrics_port }}"
+history_remote_file: /var/tmp/monitoring-history.native

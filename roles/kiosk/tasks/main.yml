@@ -1,0 +1,104 @@
+---
+# A full desktop is not needed: cage shows one program full screen.
+- name: Install the browser and cage
+  ansible.builtin.apt:
+    name:
+      - cage
+      - chromium
+      - curl
+      - fonts-inter
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Load the driver of the display
+  ansible.builtin.lineinfile:
+    path: /boot/firmware/config.txt
+    line: "dtoverlay={{ kiosk_display_overlay }}"
+    insertafter: EOF
+  when: kiosk_display_overlay | length > 0
+  register: kiosk_overlay
+
+- name: Restart the Raspberry Pi for the display driver
+  ansible.builtin.reboot:
+  when: kiosk_overlay is changed   # noqa: no-handler
+
+- name: Look for a connected display
+  ansible.builtin.shell:
+    cmd: grep -lx connected /sys/class/drm/card*-*/status
+  register: kiosk_display
+  changed_when: false
+  failed_when: false
+
+- name: Check that a display is connected
+  ansible.builtin.assert:
+    that: kiosk_display.stdout | length > 0
+    fail_msg: >-
+      No display found. Check the DSI cable and the power wires of the display,
+      then restart the Raspberry Pi. No display? Set kiosk_enabled to false.
+    quiet: true
+
+- name: Create the user for the display
+  ansible.builtin.user:
+    name: kiosk
+    system: true
+    groups: [video, render, input]
+    shell: /usr/sbin/nologin
+    home: /var/lib/kiosk
+    create_home: true
+
+- name: Install the login settings of the display service
+  ansible.builtin.copy:
+    src: pam
+    dest: /etc/pam.d/kiosk
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart kiosk
+
+# Without this, the HDMI ports count as a mouse and a pointer stays visible.
+- name: Ignore the HDMI ports as input devices
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible
+      SUBSYSTEM=="input", ATTRS{name}=="vc4-hdmi*", ENV{LIBINPUT_IGNORE_DEVICE}="1"
+    dest: /etc/udev/rules.d/90-kiosk-pointer.rules
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload udev
+    - Restart kiosk
+
+- name: Install the display service
+  ansible.builtin.template:
+    src: kiosk.service.j2
+    dest: /etc/systemd/system/kiosk.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart kiosk
+
+# Otherwise the login prompt and the display compete for the first console at boot.
+- name: Switch off the login prompt on the display
+  ansible.builtin.systemd_service:
+    name: getty@tty1
+    enabled: false
+
+- name: Start the display service
+  ansible.builtin.systemd_service:
+    name: kiosk
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Apply changes now
+  ansible.builtin.meta: flush_handlers
+
+- name: "Test: the browser keeps running"
+  ansible.builtin.command: pgrep --uid kiosk --full chromium
+  register: kiosk_browser
+  until: kiosk_browser.rc == 0
+  retries: 6
+  delay: 5
+  changed_when: false

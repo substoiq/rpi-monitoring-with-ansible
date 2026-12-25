@@ -1,0 +1,32 @@
+---
+# Renders the templates into a folder, for run-tests.sh:
+#   ansible-playbook -i tests/inventory.yml tests/render.yml -e @tests/settings.yml -e out=<folder>
+- name: Render the templates
+  hosts: monitoring_server
+  connection: local
+  gather_facts: false
+  vars_files:
+    - ../roles/monitoring/defaults/main.yml
+    - ../roles/victoriametrics/defaults/main.yml
+    - ../roles/grafana/defaults/main.yml
+    - ../roles/web/defaults/main.yml
+    - ../roles/kiosk/defaults/main.yml
+  tasks:
+    - name: Render
+      ansible.builtin.template:
+        src: "../roles/{{ item }}.j2"
+        dest: "{{ out }}/{{ item | basename }}"
+        mode: "0644"
+      loop:
+        - node_exporter/templates/node-exporter.default
+        - victoriametrics/templates/scrape.yml
+        - victoriametrics/templates/alerts.yml
+        - victoriametrics/templates/victoria-metrics.service
+        - victoriametrics/templates/vmalert.service
+        - grafana/templates/monitoring.env
+        - grafana/templates/datasources.yml
+        - grafana/templates/dashboards.yml
+        - web/templates/ingest-users
+        - web/templates/config.json
+        - web/templates/monitoring.conf
+        - kiosk/templates/kiosk.service

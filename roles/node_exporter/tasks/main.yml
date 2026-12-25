@@ -1,0 +1,23 @@
+---
+# Measures CPU, temperature, memory, disk and network of the Raspberry Pi.
+- name: Install node-exporter
+  ansible.builtin.apt:
+    name: prometheus-node-exporter
+    install_recommends: false   # leaves out extra collectors that need their own timers
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Configure node-exporter
+  ansible.builtin.template:
+    src: node-exporter.default.j2
+    dest: /etc/default/prometheus-node-exporter
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart node-exporter
+
+- name: Start node-exporter
+  ansible.builtin.systemd_service:
+    name: prometheus-node-exporter
+    enabled: true
+    state: started

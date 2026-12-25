@@ -1,0 +1,15 @@
+---
+# Save the history of the monitoring server on your computer:
+#   ansible-playbook -i inventory/<name>.yml history-export.yml
+# The file goes to local/history/. Optional: only the last days
+#   -e history_days=7
+# The server keeps running during the export.
+
+- name: Export the history
+  hosts: monitoring_server
+  gather_facts: false
+  tasks:
+    - name: Export the history
+      ansible.builtin.import_role:
+        name: history
+        tasks_from: export

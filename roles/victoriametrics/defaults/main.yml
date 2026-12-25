@@ -1,0 +1,12 @@
+---
+# VictoriaMetrics release: database (victoria-metrics) and alert rules (vmalert)
+victoriametrics_version: "v1.159.0"
+victoriametrics_url: "https://github.com/VictoriaMetrics/VictoriaMetrics/releases/download/{{ victoriametrics_version }}"
+
+# How long history is kept, for example 30d, 90d or 1y
+victoriametrics_retention: 30d
+
+# Memory for caches. The process uses somewhat more.
+victoriametrics_cache_memory: 400MB
+
+victoriametrics_data_dir: /var/lib/victoria-metrics

@@ -1,0 +1,45 @@
+# Managed by Ansible
+# The display shows the labels "title" and "subject" of every firing alert.
+{% macro alert(name, expr, wait, severity, title, subject) %}
+      - alert: {{ name }}
+        expr: {{ expr | to_json }}
+        for: {{ wait }}
+        labels:
+          severity: {{ severity }}
+          title: "{{ title }}"
+          subject: "{{ subject }}"
+{% endmacro %}
+{% set limits = monitoring_limits %}
+{% set node = '{{ $labels.node }}' %}
+{% set memory = '100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)' %}
+{% set disk = '100 * (1 - node_filesystem_avail_bytes{mountpoint="/",fstype!="rootfs"} / node_filesystem_size_bytes{mountpoint="/",fstype!="rootfs"})' %}
+{% set storage = '100 * sum by (cluster) (longhorn_node_storage_usage_bytes) / sum by (cluster) (longhorn_node_storage_capacity_bytes)' %}
+{% set temperature = 'max by (cluster, node) (node_thermal_zone_temp)' %}
+groups:
+  - name: raspberry-pi
+    interval: 1m
+    rules:
+{{ alert('NodeDown', 'up{job="node-exporter"} == 0', '2m', 'critical', 'Node is down', node) }}
+{{ alert('NodeHot', temperature ~ ' > ' ~ limits.temperature_warning, '10m', 'warning', 'CPU is hot', node) }}
+{{ alert('NodeTooHot', temperature ~ ' >= ' ~ limits.temperature_critical, '2m', 'critical', 'CPU is too hot and slows down', node) }}
+{{ alert('Undervoltage', 'max by (cluster, node) ({__name__=~"node_hwmon_in.*lcrit_alarm.*"}) > 0', '1m', 'warning', 'Power supply is too weak', node) }}
+{{ alert('MemoryHigh', memory ~ ' > ' ~ limits.memory_warning, '10m', 'warning', 'Memory is almost full', node) }}
+{{ alert('DiskFilling', disk ~ ' > ' ~ limits.disk_warning, '10m', 'warning', 'Disk is filling up', node) }}
+{{ alert('DiskFull', disk ~ ' > ' ~ limits.disk_critical, '5m', 'critical', 'Disk is almost full', node) }}
+{{ alert('MonitoringCertificateExpiring', 'monitoring_certificate_expiry_timestamp_seconds - time() < 30 * 86400', '1h', 'warning', 'Certificate expires, run site.yml', node) }}
+
+  - name: kubernetes
+    interval: 1m
+    rules:
+{% for cluster in monitoring_clusters %}
+{{ alert('ClusterSilent', 'absent(up{cluster="' ~ cluster ~ '"})', '5m', 'critical', 'Cluster sends no metrics', cluster) }}
+{% endfor %}
+{{ alert('NodeNotReady', 'kube_node_status_condition{condition="Ready",status="true"} == 0', '5m', 'critical', 'Kubernetes node is not ready', node) }}
+{{ alert('PodRestarting', 'sum by (cluster, namespace, pod) (increase(kube_pod_container_status_restarts_total[30m])) > 3', '1m', 'warning', 'Pod keeps restarting', '{{ $labels.pod }}') }}
+{{ alert('AppUnhealthy', 'argocd_app_info{health_status!~"Healthy|Progressing|Suspended"}', '5m', 'critical', 'App is not healthy', '{{ $labels.name }}') }}
+{{ alert('AppProgressing', 'argocd_app_info{health_status="Progressing"}', '30m', 'warning', 'App does not finish starting', '{{ $labels.name }}') }}
+{{ alert('AppOutOfSync', 'argocd_app_info{sync_status!="Synced"}', '30m', 'warning', 'App differs from Git', '{{ $labels.name }}') }}
+{{ alert('CertificateExpiring', 'certmanager_certificate_expiration_timestamp_seconds - time() < 7 * 86400', '1h', 'warning', 'Certificate expires within 7 days', '{{ $labels.name }}') }}
+{{ alert('VolumeDegraded', 'longhorn_volume_robustness{state="degraded"} == 1', '15m', 'warning', 'Volume misses a copy', '{{ $labels.pvc }}') }}
+{{ alert('VolumeFaulted', 'longhorn_volume_robustness{state="faulted"} == 1', '1m', 'critical', 'Volume is broken', '{{ $labels.pvc }}') }}
+{{ alert('StorageFilling', storage ~ ' > ' ~ limits.disk_warning, '10m', 'warning', 'Cluster storage is filling up', '{{ $labels.cluster }}') }}

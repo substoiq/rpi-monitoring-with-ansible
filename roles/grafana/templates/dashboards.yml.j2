@@ -1,0 +1,9 @@
+# Managed by Ansible
+apiVersion: 1
+providers:
+  - name: monitoring
+    folder: Homelab
+    type: file
+    allowUiUpdates: false   # change the files in Git; save your own copy to experiment
+    options:
+      path: /etc/grafana/dashboards

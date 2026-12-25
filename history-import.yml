@@ -1,0 +1,14 @@
+---
+# Add exported history to the monitoring server, for example after moving to
+# another Raspberry Pi:
+#   ansible-playbook -i inventory/<name>.yml history-import.yml -e history_file=local/history/<file>
+# Existing data stays; importing the same file twice does no harm.
+
+- name: Import the history
+  hosts: monitoring_server
+  gather_facts: false
+  tasks:
+    - name: Import the history
+      ansible.builtin.import_role:
+        name: history
+        tasks_from: import

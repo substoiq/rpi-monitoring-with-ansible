@@ -1,0 +1,31 @@
+# Managed by Ansible
+[Unit]
+Description=VictoriaMetrics (database for metrics)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=victoriametrics
+Group=victoriametrics
+{# dedup of 1ms: importing the same history twice does not store samples twice #}
+ExecStart=/opt/victoriametrics/{{ victoriametrics_version }}/victoria-metrics-prod \
+    -httpListenAddr=127.0.0.1:{{ monitoring_victoriametrics_port }} \
+    -storageDataPath={{ victoriametrics_data_dir }} \
+    -retentionPeriod={{ victoriametrics_retention }} \
+    -memory.allowedBytes={{ victoriametrics_cache_memory }} \
+    -dedup.minScrapeInterval=1ms \
+    -promscrape.config=/etc/victoriametrics/scrape.yml \
+    -vmalert.proxyURL=http://127.0.0.1:{{ monitoring_vmalert_port }}
+Restart=always
+RestartSec=5
+# Time to write everything to disk
+TimeoutStopSec=120
+LimitNOFILE=65536
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths={{ victoriametrics_data_dir }}
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

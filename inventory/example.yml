@@ -1,0 +1,37 @@
+---
+# Example inventory. Make a copy and fill it in:
+#   cp inventory/example.yml inventory/home.yml
+# Everything in inventory/ except this file is ignored by git, so your user
+# name, host names and IP addresses stay on your own computer.
+#
+# The group names are fixed: monitoring_server (exactly one Raspberry Pi) and
+# monitored_pis (may be empty).
+all:
+  vars:
+    ansible_user: pi-admin
+
+    # DNS name of the monitoring server. Add it to your DNS with the address
+    # of the server. Clusters send their metrics to this name, so moving to
+    # another Raspberry Pi is only a DNS change.
+    monitoring_hostname: monitor.home.arpa
+
+    # Clusters that send metrics to this server: one tab each on the display.
+    # Add a cluster when you connect it; from then on it raises an alert when
+    # it goes silent.
+    monitoring_clusters: [dev]
+
+    # Optional settings, shown with their default value. Any other default
+    # from roles/*/defaults/main.yml can be overridden here as well.
+    # monitoring_ca_dir: "{{ playbook_dir }}/local/ca"  # folder with an existing root CA (ca.crt and ca.key)
+    # victoriametrics_retention: 30d                    # how long history is kept
+    # kiosk_enabled: true                               # false: server without a display
+    # kiosk_rotation: 0                                 # 180: display mounted upside down
+  children:
+    monitoring_server:
+      hosts:
+        rpi4-monitor:                   # must be the host name of the Raspberry Pi
+          ansible_host: 192.168.100.20  # IP address or host name
+    monitored_pis:                      # other Raspberry Pis outside a cluster
+      hosts:
+        rpi4-05:
+          ansible_host: 192.168.100.5

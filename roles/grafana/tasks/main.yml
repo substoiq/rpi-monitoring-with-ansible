@@ -1,0 +1,117 @@
+---
+- name: Install the packages for the Grafana repository
+  ansible.builtin.apt:
+    name: python3-debian
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Add the Grafana package repository
+  ansible.builtin.deb822_repository:
+    name: grafana
+    types: deb
+    uris: https://apt.grafana.com
+    suites: stable
+    components: main
+    signed_by: https://apt.grafana.com/gpg-full.key
+  register: grafana_repository
+
+- name: Refresh the package list
+  ansible.builtin.apt:
+    update_cache: true
+  when: grafana_repository is changed   # noqa: no-handler
+
+# Settings come before the package, so the first start already uses them.
+- name: Create the configuration folder
+  ansible.builtin.file:
+    path: /etc/grafana
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Configure Grafana
+  ansible.builtin.template:
+    src: monitoring.env.j2
+    dest: /etc/grafana/monitoring.env
+    owner: root
+    group: root
+    mode: "0600"   # systemd reads it as root
+  no_log: true
+  notify: Restart Grafana
+
+- name: Create the folder for the service settings
+  ansible.builtin.file:
+    path: /etc/systemd/system/grafana-server.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Let the service use the settings
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible
+      [Service]
+      EnvironmentFile=/etc/grafana/monitoring.env
+    dest: /etc/systemd/system/grafana-server.service.d/monitoring.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Grafana
+
+- name: Install Grafana {{ grafana_version }}
+  ansible.builtin.apt:
+    name: "grafana={{ grafana_version }}"
+    allow_change_held_packages: true
+  notify: Restart Grafana
+
+- name: Keep this version when the OS is updated
+  ansible.builtin.dpkg_selections:
+    name: grafana
+    selection: hold
+
+- name: Create the folders for the data source and the dashboards
+  ansible.builtin.file:
+    path: "/etc/grafana/{{ item }}"
+    state: directory
+    owner: root
+    group: grafana
+    mode: "0755"
+  loop: [provisioning, provisioning/datasources, provisioning/dashboards, dashboards]
+
+- name: Configure the data source and the dashboards
+  ansible.builtin.template:
+    src: "{{ item }}.yml.j2"
+    dest: "/etc/grafana/provisioning/{{ item }}/monitoring.yml"
+    owner: root
+    group: grafana
+    mode: "0640"
+  loop: [datasources, dashboards]
+  notify: Restart Grafana
+
+- name: Install the dashboards
+  ansible.builtin.copy:
+    src: dashboards/
+    dest: /etc/grafana/dashboards/
+    owner: root
+    group: grafana
+    mode: "0644"
+    directory_mode: "0755"   # Grafana reads changed dashboards by itself
+
+- name: Start Grafana
+  ansible.builtin.systemd_service:
+    name: grafana-server
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Apply changes now
+  ansible.builtin.meta: flush_handlers
+
+- name: "Test: Grafana answers"
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ monitoring_grafana_port }}/api/health"
+  register: grafana_health
+  until: grafana_health.status == 200
+  retries: 24   # the first start creates the database
+  delay: 5

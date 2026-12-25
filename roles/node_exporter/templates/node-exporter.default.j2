@@ -1,0 +1,4 @@
+# Managed by Ansible
+{# The monitoring server measures itself, so only the other Pis need an open port. #}
+{% set address = '127.0.0.1' if inventory_hostname in groups['monitoring_server'] else '' %}
+ARGS="--web.listen-address={{ address }}:9100 --collector.textfile.directory=/var/lib/prometheus/node-exporter --web.disable-exporter-metrics --no-collector.systemd"

@@ -1,0 +1,11 @@
+---
+# The export format belongs to a release, so the version goes in the file name.
+- name: Read the version of VictoriaMetrics
+  ansible.builtin.uri:
+    url: "{{ history_url }}/metrics"
+    return_content: true
+  register: history_metrics
+
+- name: Remember the version
+  ansible.builtin.set_fact:
+    history_version: "{{ history_metrics.content | regex_search('short_version=\"([^\"]+)\"', '\\1') | default(['unknown'], true) | first }}"

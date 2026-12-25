@@ -1,0 +1,4 @@
+{# Random passwords, only for sending metrics. One user per cluster. #}
+{% for cluster in monitoring_clusters %}
+{{ cluster }}:{PLAIN}{{ lookup('ansible.builtin.password', monitoring_local_dir ~ '/ingest-' ~ cluster ~ '.txt', length=40, chars=['ascii_letters', 'digits']) }}
+{% endfor %}

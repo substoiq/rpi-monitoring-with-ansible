@@ -1,0 +1,8 @@
+---
+profile: production
+exclude_paths:
+  - inventory/
+  - tests/
+skip_list:
+  # Settings shared by all roles start with monitoring_, not with the role name.
+  - var-naming[no-role-prefix]

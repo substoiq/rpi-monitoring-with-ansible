@@ -1,0 +1,7 @@
+---
+# Ansible collections used by the playbooks, pinned to a major version so
+# every install behaves the same. Install them with:
+#   ansible-galaxy collection install -r requirements.yml
+collections:
+  - name: community.crypto    # root CA and https certificate
+    version: ">=3.0.0,<4.0.0"

@@ -1,0 +1,6 @@
+---
+grafana_version: "13.4.1"
+
+# First password of the user admin, created on your computer. Only used by the
+# first start: a password that you change in Grafana later stays.
+grafana_admin_password_file: "{{ monitoring_local_dir }}/grafana-admin.txt"
