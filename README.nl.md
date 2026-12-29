@@ -120,8 +120,8 @@ Terug naar de kabel: sluit hem aan, haal de twee regels van stap 4 weg, laat de 
 
 ## Dimmen en inbranden
 
-Na 5 minuten zonder aanraking dimt het scherm naar 10% en toont het een zwarte pagina met alleen de tijd en de status van
-de clusters. Die pagina verspringt elke minuut. De eerste aanraking maakt het scherm alleen wakker. Aanpassen kan met de
+Na 5 minuten zonder aanraking dimt het scherm naar 10% en toont het een zwarte pagina met alleen de tijd, de datum en de
+status van de clusters. Die pagina verspringt elke minuut. De eerste aanraking maakt het scherm alleen wakker. Aanpassen kan met de
 instellingen `kiosk_dim_...`.
 
 ## Overstappen op een andere Raspberry Pi

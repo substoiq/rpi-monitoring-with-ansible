@@ -376,7 +376,9 @@ function drawSaver() {
   const { standalone } = state.config;
   if (clusters[standalone].nodes.length) names.push(named(clusters[standalone].level, 'Other Pis'));
   const offline = !document.getElementById('banner').hidden;
-  const block = el('div', {}, el('strong', { textContent: time(new Date()) }), row(...names));
+  const now = new Date();
+  const date = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const block = el('div', {}, el('strong', { textContent: time(now) }), row(date), row(...names));
   if (offline) block.append(row(named('critical', 'No connection to the database')));
   else if (alerts.length) block.append(row(named(alerts[0].severity, `${alerts.length} alert${alerts.length > 1 ? 's' : ''}`)));
   saver.replaceChildren(block);

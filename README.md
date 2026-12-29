@@ -120,8 +120,8 @@ Back to the cable: connect it, remove the two lines of step 4, point the DNS nam
 
 ## Dimming and burn-in
 
-After 5 minutes without a touch the display dims to 10% and shows a black page with only the time and the state of the
-clusters. That page moves every minute. The first touch only wakes the display. Change it with the `kiosk_dim_...` settings.
+After 5 minutes without a touch the display dims to 10% and shows a black page with only the time, the date and the state of
+the clusters. That page moves every minute. The first touch only wakes the display. Change it with the `kiosk_dim_...` settings.
 
 ## Move to another Raspberry Pi
 
