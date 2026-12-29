@@ -188,6 +188,21 @@ main:not(.cluster) .node { grid-template-columns: minmax(0, 1fr) 72px repeat(3, 
 
 .alert div { flex: 1; min-width: 0; }
 
+/* --- Calm page when nobody uses the display --- */
+#saver { position: fixed; inset: 0; z-index: 10; background: #000; }
+
+#saver > div {
+  position: absolute;
+  display: grid;
+  gap: 14px;
+  color: var(--muted);
+}
+
+#saver strong { color: var(--text); font-size: 76px; font-weight: 600; line-height: 1; }
+#saver .row { display: flex; gap: 22px; font-size: 19px; }
+#saver .row .name { gap: 10px; }
+#saver .dot { width: 14px; height: 14px; }
+
 /* --- One node --- */
 main.detail { grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr); }
 

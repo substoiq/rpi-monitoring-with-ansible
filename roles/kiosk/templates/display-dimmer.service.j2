@@ -1,0 +1,18 @@
+# Managed by Ansible
+[Unit]
+Description=Dim the display when it is not used
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/sbin/display-dimmer --after {{ kiosk_dim_after | int }} --bright {{ kiosk_brightness | int }} --dim {{ kiosk_dim_brightness | int }}
+Restart=on-failure
+RestartSec=10
+DevicePolicy=closed
+DeviceAllow=char-input r
+PrivateNetwork=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

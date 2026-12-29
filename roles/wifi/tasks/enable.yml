@@ -1,0 +1,93 @@
+---
+- name: Check the wifi settings
+  ansible.builtin.assert:
+    that:
+      - wifi_ssid | string | length > 0
+      - wifi_password | string | length >= 8
+      - wifi_password | string | length <= 63
+      - wifi_country is match('^[A-Z]{2}$')
+    fail_msg: "Set wifi_ssid, wifi_password (8 to 63 characters) and wifi_country (for example NL) in the inventory."
+    quiet: true
+
+# Raspberry Pi OS keeps wifi switched off until the country is known.
+- name: Read the wifi country
+  ansible.builtin.command: raspi-config nonint get_wifi_country
+  register: wifi_country_now
+  changed_when: false
+  failed_when: false
+
+- name: Set the wifi country
+  ansible.builtin.command: raspi-config nonint do_wifi_country {{ wifi_country }}
+  when: wifi_country_now.stdout | trim != wifi_country
+  changed_when: true
+
+- name: Switch the wifi radio on
+  ansible.builtin.shell: rfkill unblock wifi && nmcli radio wifi on
+  changed_when: false
+
+- name: Store the wifi connection
+  ansible.builtin.template:
+    src: monitoring-wifi.nmconnection.j2
+    dest: /etc/NetworkManager/system-connections/monitoring-wifi.nmconnection
+    owner: root
+    group: root
+    mode: "0600"   # NetworkManager refuses files that others can read
+  no_log: true
+  register: wifi_connection
+
+- name: Load the wifi connection
+  ansible.builtin.command: nmcli connection reload
+  when: wifi_connection is changed   # noqa: no-handler
+  changed_when: true
+
+- name: Read the state of the wifi connection
+  ansible.builtin.command: nmcli -g GENERAL.CONNECTION device show {{ wifi_interface }}
+  register: wifi_state
+  changed_when: false
+  failed_when: false
+
+# In the background: this run may itself use the wifi connection.
+- name: Connect to the wifi network
+  ansible.builtin.command: nmcli --wait 60 connection up monitoring-wifi
+  async: 90
+  poll: 5
+  register: wifi_up
+  until: wifi_up is succeeded
+  retries: 3   # right after the radio is switched on, the network is not found yet
+  delay: 5
+  when: wifi_connection is changed or wifi_state.stdout | trim != 'monitoring-wifi'
+  changed_when: true
+
+- name: Read the wifi address
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      ip -4 -o addr show dev {{ wifi_interface }} scope global | awk '{ sub("/.*", "", $4); print $4; exit }'
+      cat /sys/class/net/{{ wifi_interface }}/address
+      ip -4 route show default dev {{ wifi_interface }} | awk '{ print $3; exit }'
+    executable: /bin/bash
+  register: wifi_facts
+  until: wifi_facts.stdout_lines | length == 3
+  retries: 6
+  delay: 5
+  changed_when: false
+
+# -I forces the test over wifi, also while the cable is still connected.
+- name: "Test: the router answers over wifi"
+  ansible.builtin.command: ping -c 3 -W 3 -I {{ wifi_interface }} {{ wifi_facts.stdout_lines[2] }}
+  changed_when: false
+
+- name: Look up the address of {{ monitoring_hostname }}
+  ansible.builtin.command: getent ahostsv4 {{ monitoring_hostname }}
+  register: wifi_dns
+  changed_when: false
+  failed_when: false
+
+- name: Show the state of wifi
+  ansible.builtin.debug:
+    msg:
+      - "Wifi works: address {{ wifi_facts.stdout_lines[0] }}, MAC address {{ wifi_facts.stdout_lines[1] }}"
+      - >-
+        {{ monitoring_hostname ~ ' points to this address. The network cable can go out.'
+           if (wifi_dns.stdout | default('')).split() | first | default('') == wifi_facts.stdout_lines[0]
+           else 'Keep the network cable connected: first point ' ~ monitoring_hostname ~ ' to the wifi address in your DNS.' }}

@@ -1,0 +1,10 @@
+---
+# Connect the monitoring server with wifi. Settings go in the inventory.
+#   true:  wifi is set up; the network cable can go out afterwards
+#   false: cable only; wifi that was set up here before is removed
+wifi_enabled: false
+
+wifi_ssid: ""       # name of the wifi network
+wifi_password: ""   # 8 to 63 characters
+wifi_country: NL    # two letters; decides which channels are allowed
+wifi_interface: wlan0

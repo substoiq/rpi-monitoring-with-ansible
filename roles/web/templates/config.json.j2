@@ -1,8 +1,11 @@
 {
   "clusters": {{ monitoring_clusters | to_json }},
   "standalone": {{ monitoring_standalone_label | to_json }},
+{# Only these Pis are shown, so one that leaves the inventory disappears at once. #}
+  "standaloneNodes": {{ groups['monitoring_server'] | union(groups['monitored_pis'] | default([])) | to_json }},
   "limits": {{ monitoring_limits | to_json }},
   "rotation": {{ kiosk_rotation | default(0) | int }},
+  "saverAfter": {{ kiosk_dim_after | default(300) | int }},
 {# The page reloads itself when this value changes, so an update shows up without a restart. #}
   "revision": "{{ (lookup('ansible.builtin.file', web_display_source ~ '/index.html') ~ lookup('ansible.builtin.file', web_display_source ~ '/style.css') ~ lookup('ansible.builtin.file', web_display_source ~ '/app.js')) | hash('sha1') }}"
 }

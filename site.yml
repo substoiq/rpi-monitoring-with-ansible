@@ -25,6 +25,7 @@
     - victoriametrics
     - grafana
     - web
+    - wifi   # only does something with wifi_enabled in the inventory
     - role: kiosk
       when: kiosk_enabled
 

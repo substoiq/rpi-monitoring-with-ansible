@@ -26,6 +26,15 @@ all:
     # victoriametrics_retention: 30d                    # how long history is kept
     # kiosk_enabled: true                               # false: server without a display
     # kiosk_rotation: 0                                 # 180: display mounted upside down
+    # kiosk_dim_after: 300                              # dim the display after 5 minutes; 0: never
+    # kiosk_dim_brightness: 10                          # percent; 0: light off
+
+    # Wifi instead of a network cable, only for the monitoring server (see
+    # README, "Use wifi"). false: cable only.
+    wifi_enabled: false
+    # wifi_ssid: "MyNetwork"
+    # wifi_password: "secret"
+    # wifi_country: NL
   children:
     monitoring_server:
       hosts:

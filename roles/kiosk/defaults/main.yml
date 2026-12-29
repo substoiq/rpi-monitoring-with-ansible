@@ -9,3 +9,9 @@ kiosk_rotation: 0
 # The official Raspberry Pi displays are detected automatically. Other DSI
 # displays may need a line "dtoverlay=<value>" in config.txt.
 kiosk_display_overlay: ""
+
+# After this many seconds without a touch, the display dims and shows a calm
+# page that moves, against burn-in. A touch wakes it. 0: never.
+kiosk_dim_after: 300
+kiosk_brightness: 100       # percent, during use
+kiosk_dim_brightness: 10    # percent, when dimmed; 0 switches the light off

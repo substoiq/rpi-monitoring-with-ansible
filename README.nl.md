@@ -27,7 +27,7 @@ De server draait buiten de clusters. Hij blijft werken, en waarschuwt, als een c
 | Raspberry Pi 4 of 5, 4 GB | 2 GB kan ook, zonder scherm |
 | SSD, 120 GB, op een blauwe USB 3-poort | Geen SD-kaart of USB-stick: de database schrijft de hele dag |
 | Officiële voeding (Pi 4: 5,1 V, 3 A) | De Pi voedt ook de SSD en het scherm |
-| Netwerkkabel | |
+| Netwerkkabel | Of wifi, zie [Wifi gebruiken](#wifi-gebruiken) |
 | Raspberry Pi Touch Display 7" (800x480) | Optioneel: `kiosk_enabled: false` |
 
 **Scherm aansluiten** (eerst de stroom eraf): de lintkabel van de printplaat van het scherm naar de **DSI**-poort van de Pi, en twee draden van die printplaat naar de GPIO-pinnen: `5V` op pin 2, `GND` op pin 6.
@@ -89,6 +89,41 @@ Wat het scherm nodig heeft:
 
 De melding "Cluster sends no metrics" begint 5 minuten nadat je de naam toevoegt, tot de eerste metingen binnenkomen.
 
+## Wifi gebruiken
+
+Alleen voor de monitoringserver, te kiezen in de inventory. Voor de eerste keer `site.yml` is de kabel nodig.
+
+1. Lees het MAC-adres van de wifi: `ssh <pi> cat /sys/class/net/wlan0/address`. Geef dat in je router een eigen vast
+   adres en een eigen naam, bijvoorbeeld `rpi4-monitor-wifi`.
+2. Zet dit bij `vars` in de inventory en draai `site.yml`, met de kabel aangesloten:
+
+   ```yaml
+    wifi_enabled: true          # false: alleen kabel
+    wifi_ssid: "MijnNetwerk"
+    wifi_password: "geheim"
+    wifi_country: NL
+   ```
+
+3. Laat `monitoring_hostname` in je DNS naar het wifi-adres wijzen. Aan de clusters verandert niets.
+4. Laat Ansible voortaan de wifi-naam gebruiken:
+
+   ```yaml
+        rpi4-monitor:
+          ansible_host: rpi4-monitor-wifi
+          ansible_ssh_common_args: "-o HostKeyAlias=rpi4-monitor"   # dezelfde SSH-sleutel als via de kabel
+   ```
+
+5. Controleer met `ansible -i inventory/home.yml all -m ping` en haal de kabel eruit.
+
+Terug naar de kabel: sluit hem aan, haal de twee regels van stap 4 weg, laat de DNS-naam naar het kabeladres wijzen, zet
+`wifi_enabled: false` en draai `site.yml`. Het wifi-wachtwoord staat op de Pi en in je eigen inventory, nooit in git.
+
+## Dimmen en inbranden
+
+Na 5 minuten zonder aanraking dimt het scherm naar 10% en toont het een zwarte pagina met alleen de tijd en de status van
+de clusters. Die pagina verspringt elke minuut. De eerste aanraking maakt het scherm alleen wakker. Aanpassen kan met de
+instellingen `kiosk_dim_...`.
+
 ## Overstappen op een andere Raspberry Pi
 
 ```bash
@@ -114,6 +149,10 @@ Alle instellingen staan in `roles/*/defaults/main.yml` en kun je overschrijven i
 | `monitoring_limits` | 70 / 80 °C, ... | Grenzen voor kleuren en meldingen |
 | `kiosk_enabled` | `true` | Scherm aan of uit |
 | `kiosk_rotation` | `0` | `180` als het scherm ondersteboven zit |
+| `kiosk_dim_after` | `300` | Seconden zonder aanraking voordat het scherm dimt; `0`: nooit |
+| `kiosk_brightness` | `100` | Helderheid tijdens gebruik, in procenten |
+| `kiosk_dim_brightness` | `10` | Helderheid als het gedimd is, in procenten; `0`: licht uit |
+| `wifi_enabled` | `false` | Wifi voor de monitoringserver, met `wifi_ssid`, `wifi_password` en `wifi_country` |
 | `kiosk_display_overlay` | leeg | Driver voor een DSI-scherm dat niet wordt herkend |
 | `victoriametrics_version`, `grafana_version` | vastgezet | Aanpassen om te upgraden, daarna `site.yml` draaien |
 
@@ -128,7 +167,8 @@ roles/node_exporter/    Meet een Raspberry Pi
 roles/victoriametrics/  Database, lijst van Raspberry Pi's, regels voor meldingen
 roles/grafana/          Grafana met dashboards
 roles/web/              nginx, https-certificaat en de schermpagina (files/display/)
-roles/kiosk/            Browser op volledig scherm
+roles/kiosk/            Browser op volledig scherm, dimmen
+roles/wifi/             Wifi voor de monitoringserver (optioneel)
 roles/history/          Export en import
 tests/run-tests.sh      Tests zonder Raspberry Pi
 ```
@@ -139,8 +179,10 @@ tests/run-tests.sh      Tests zonder Raspberry Pi
 |---|---|
 | `No display found` | Kabel of stroomdraden van het scherm zitten los, of `kiosk_enabled` moet `false` zijn |
 | `your computer cannot reach https://...` | De DNS-regel voor `monitoring_hostname` ontbreekt of klopt niet |
+| Scherm is donker | Raak het aan: het dimt na 5 minuten. Verandert de helderheid niet: `sudo journalctl -u display-dimmer -b` op de Pi |
 | Scherm blijft zwart | `sudo journalctl -u kiosk -b` op de Pi |
 | Scherm meldt *No connection to the database* | `sudo journalctl -u victoria-metrics -n 50` op de Pi |
+| `Connect to the wifi network` mislukt | `wifi_ssid` of `wifi_password` klopt niet, of er is geen bereik: `nmcli device wifi list` op de Pi |
 | *Power supply is too weak* | Gebruik de officiële voeding |
 | De schermpagina op je computer bekijken | `ssh -L 8080:127.0.0.1:8080 <gebruiker>@<pi>`, open dan `http://127.0.0.1:8080` |
 

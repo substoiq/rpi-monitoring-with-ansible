@@ -303,7 +303,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "sum by (node) (rate(node_network_receive_bytes_total{cluster=~\"$cluster\",node=~\"$node\",device=\"eth0\"}[$__rate_interval]))",
+          "expr": "sum by (node) (rate(node_network_receive_bytes_total{cluster=~\"$cluster\",node=~\"$node\",device=~\"eth0|wlan0\"}[$__rate_interval]))",
           "legendFormat": "{{node}} received"
         },
         {
@@ -312,7 +312,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "-sum by (node) (rate(node_network_transmit_bytes_total{cluster=~\"$cluster\",node=~\"$node\",device=\"eth0\"}[$__rate_interval]))",
+          "expr": "-sum by (node) (rate(node_network_transmit_bytes_total{cluster=~\"$cluster\",node=~\"$node\",device=~\"eth0|wlan0\"}[$__rate_interval]))",
           "legendFormat": "{{node}} sent"
         }
       ]
@@ -359,7 +359,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "sum by (node) (rate(node_disk_written_bytes_total{cluster=~\"$cluster\",node=~\"$node\",device=~\"sd.|nvme.n.\"}[$__rate_interval]))",
+          "expr": "sum by (node) (rate(node_disk_written_bytes_total{cluster=~\"$cluster\",node=~\"$node\",device=~\"sd.|nvme.n.|mmcblk.\"}[$__rate_interval]))",
           "legendFormat": "{{node}}"
         }
       ]

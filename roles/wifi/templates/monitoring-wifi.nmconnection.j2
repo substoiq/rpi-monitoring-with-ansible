@@ -1,0 +1,25 @@
+# Managed by Ansible
+[connection]
+id=monitoring-wifi
+uuid={{ ('monitoring-wifi-' ~ inventory_hostname) | to_uuid }}
+type=wifi
+interface-name={{ wifi_interface }}
+autoconnect=true
+# Keep trying, also after a long failure of the wifi network
+autoconnect-retries=0
+
+[wifi]
+mode=infrastructure
+ssid={{ wifi_ssid | string | replace('\\', '\\\\') | replace(';', '\\;') }}
+# 2: no power saving. Power saving causes short interruptions.
+powersave=2
+
+[wifi-security]
+key-mgmt=wpa-psk
+psk={{ wifi_password | string | replace('\\', '\\\\') }}
+
+[ipv4]
+method=auto
+
+[ipv6]
+method=auto

@@ -92,6 +92,43 @@
     state: started
     daemon_reload: true
 
+# --- Dimming ----------------------------------------------------------------
+- name: Check the dim settings
+  ansible.builtin.assert:
+    that:
+      - kiosk_dim_after | int >= 0
+      - kiosk_brightness | int >= 10
+      - kiosk_brightness | int <= 100
+      - kiosk_dim_brightness | int >= 0
+      - kiosk_dim_brightness | int <= kiosk_brightness | int
+    fail_msg: "kiosk_brightness must be 10 to 100, kiosk_dim_brightness 0 to kiosk_brightness, kiosk_dim_after 0 or more seconds."
+    quiet: true
+
+- name: Install the program that dims the display
+  ansible.builtin.copy:
+    src: display-dimmer.py
+    dest: /usr/local/sbin/display-dimmer
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart display-dimmer
+
+- name: Install the dim service
+  ansible.builtin.template:
+    src: display-dimmer.service.j2
+    dest: /etc/systemd/system/display-dimmer.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart display-dimmer
+
+- name: Start the dim service
+  ansible.builtin.systemd_service:
+    name: display-dimmer
+    enabled: true
+    state: started
+    daemon_reload: true
+
 - name: Apply changes now
   ansible.builtin.meta: flush_handlers
 

@@ -1,0 +1,15 @@
+---
+- name: Look for wifi that was set up before
+  ansible.builtin.stat:
+    path: /etc/NetworkManager/system-connections/monitoring-wifi.nmconnection
+  register: wifi_file
+
+- name: Set up wifi
+  ansible.builtin.include_tasks: enable.yml
+  when: wifi_enabled | bool
+
+- name: Remove wifi
+  ansible.builtin.include_tasks: disable.yml
+  when:
+    - not wifi_enabled | bool
+    - wifi_file.stat.exists

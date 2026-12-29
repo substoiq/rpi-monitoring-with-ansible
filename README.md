@@ -27,7 +27,7 @@ The server runs outside the clusters. It keeps working, and warns, when a cluste
 | Raspberry Pi 4 or 5, 4 GB | 2 GB also works without the display |
 | SSD, 120 GB, on a blue USB 3 port | No SD card or USB stick: the database writes all day |
 | Official power supply (Pi 4: 5.1 V, 3 A) | The Pi also powers the SSD and the display |
-| Ethernet cable | |
+| Ethernet cable | Or wifi, see [Use wifi](#use-wifi) |
 | Raspberry Pi Touch Display 7" (800x480) | Optional: `kiosk_enabled: false` |
 
 **Connect the display** (power off first): the ribbon cable from the display board to the **DSI** port of the Pi, and two wires from the display board to the GPIO header: `5V` to pin 2, `GND` to pin 6.
@@ -89,6 +89,40 @@ What the display needs:
 
 The alert "Cluster sends no metrics" starts 5 minutes after you add the name, until the first metrics arrive.
 
+## Use wifi
+
+Only for the monitoring server, chosen in the inventory. The cable is needed for the first run of `site.yml`.
+
+1. Read the wifi MAC address: `ssh <pi> cat /sys/class/net/wlan0/address`. Give it its own fixed address and name in your
+   router, for example `rpi4-monitor-wifi`.
+2. Add to `vars` in the inventory and run `site.yml`, with the cable connected:
+
+   ```yaml
+    wifi_enabled: true          # false: cable only
+    wifi_ssid: "MyNetwork"
+    wifi_password: "secret"
+    wifi_country: NL
+   ```
+
+3. Point `monitoring_hostname` in your DNS to the wifi address. Nothing changes on the clusters.
+4. Let Ansible use the wifi name from now on:
+
+   ```yaml
+        rpi4-monitor:
+          ansible_host: rpi4-monitor-wifi
+          ansible_ssh_common_args: "-o HostKeyAlias=rpi4-monitor"   # same SSH key as over the cable
+   ```
+
+5. Check with `ansible -i inventory/home.yml all -m ping` and take the cable out.
+
+Back to the cable: connect it, remove the two lines of step 4, point the DNS name to the cable address, set
+`wifi_enabled: false` and run `site.yml`. The wifi password is stored on the Pi and in your own inventory, never in git.
+
+## Dimming and burn-in
+
+After 5 minutes without a touch the display dims to 10% and shows a black page with only the time and the state of the
+clusters. That page moves every minute. The first touch only wakes the display. Change it with the `kiosk_dim_...` settings.
+
 ## Move to another Raspberry Pi
 
 ```bash
@@ -114,6 +148,10 @@ All settings are in `roles/*/defaults/main.yml` and can be overridden in the inv
 | `monitoring_limits` | 70 / 80 °C, ... | Limits for colours and alerts |
 | `kiosk_enabled` | `true` | Display on or off |
 | `kiosk_rotation` | `0` | `180` when the display is upside down |
+| `kiosk_dim_after` | `300` | Seconds without a touch before the display dims; `0`: never |
+| `kiosk_brightness` | `100` | Brightness during use, percent |
+| `kiosk_dim_brightness` | `10` | Brightness when dimmed, percent; `0`: light off |
+| `wifi_enabled` | `false` | Wifi for the monitoring server, with `wifi_ssid`, `wifi_password` and `wifi_country` |
 | `kiosk_display_overlay` | empty | Driver for a DSI display that is not detected |
 | `victoriametrics_version`, `grafana_version` | pinned | Change to upgrade, then run `site.yml` |
 
@@ -128,7 +166,8 @@ roles/node_exporter/    Measures a Raspberry Pi
 roles/victoriametrics/  Database, list of Raspberry Pis, alert rules
 roles/grafana/          Grafana with dashboards
 roles/web/              nginx, https certificate and the display page (files/display/)
-roles/kiosk/            Full-screen browser on the display
+roles/kiosk/            Full-screen browser on the display, dimming
+roles/wifi/             Wifi for the monitoring server (optional)
 roles/history/          Export and import
 tests/run-tests.sh      Tests without a Raspberry Pi
 ```
@@ -139,8 +178,10 @@ tests/run-tests.sh      Tests without a Raspberry Pi
 |---|---|
 | `No display found` | Cable or power wires of the display are loose, or `kiosk_enabled` must be `false` |
 | `your computer cannot reach https://...` | DNS entry for `monitoring_hostname` is missing or wrong |
-| Display is black | `sudo journalctl -u kiosk -b` on the Pi |
+| Display is dark | Touch it: it dims after 5 minutes. Brightness does not change: `sudo journalctl -u display-dimmer -b` on the Pi |
+| Display stays black | `sudo journalctl -u kiosk -b` on the Pi |
 | Display says *No connection to the database* | `sudo journalctl -u victoria-metrics -n 50` on the Pi |
+| `Connect to the wifi network` fails | Wrong `wifi_ssid` or `wifi_password`, or no signal: `nmcli device wifi list` on the Pi |
 | *Power supply is too weak* | Use the official power supply |
 | Look at the display page on your computer | `ssh -L 8080:127.0.0.1:8080 <user>@<pi>`, then open `http://127.0.0.1:8080` |
 

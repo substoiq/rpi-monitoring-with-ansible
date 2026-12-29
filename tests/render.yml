@@ -11,6 +11,7 @@
     - ../roles/grafana/defaults/main.yml
     - ../roles/web/defaults/main.yml
     - ../roles/kiosk/defaults/main.yml
+    - ../roles/wifi/defaults/main.yml
   tasks:
     - name: Render
       ansible.builtin.template:
@@ -30,3 +31,5 @@
         - web/templates/config.json
         - web/templates/monitoring.conf
         - kiosk/templates/kiosk.service
+        - kiosk/templates/display-dimmer.service
+        - wifi/templates/monitoring-wifi.nmconnection

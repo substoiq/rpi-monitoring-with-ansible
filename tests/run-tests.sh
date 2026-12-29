@@ -46,6 +46,21 @@ for dashboard in roles/grafana/files/dashboards/*.json; do
 done
 if command -v node >/dev/null; then check "app.js syntax" node --check roles/web/files/display/app.js; else skip "app.js syntax"; fi
 
+echo "Display dimmer"
+mkdir -p "$WORK/light/panel"; echo 255 >"$WORK/light/panel/max_brightness"; echo 0 >"$WORK/light/panel/brightness"
+mkfifo "$WORK/event0"; exec 9<>"$WORK/event0"
+light_is() { for _ in $(seq 1 30); do [[ "$(cat "$WORK/light/panel/brightness")" == "$1" ]] && return; sleep 0.1; done; cat "$WORK/light/panel/brightness"; return 1; }
+python3 roles/kiosk/files/display-dimmer.py --after 1 --bright 100 --dim 10 --backlight-root "$WORK/light" --inputs "$WORK/event*" >"$WORK/dimmer.log" 2>&1 &
+DIMMER=$!
+check "starts bright" light_is 255
+check "dims without a touch" light_is 26
+printf x >&9
+check "a touch wakes it" light_is 255
+check "dims again" light_is 26
+kill "$DIMMER"; wait "$DIMMER" 2>/dev/null
+check "bright again when it stops" light_is 255
+check "display without adjustable light" python3 roles/kiosk/files/display-dimmer.py --after 1 --backlight-root "$WORK/none" --wait 0
+
 VM="$(find_program victoria-metrics)"; VMALERT="$(find_program vmalert)"; VMAGENT="$(find_program vmagent)"
 if [[ -n "$VMALERT" ]]; then check "alert rules" "$VMALERT" -dryRun -rule="$WORK/alerts.yml"; else skip "alert rules"; fi
 

@@ -4,3 +4,5 @@ monitoring_hostname: monitor.test
 monitoring_clusters: [blue, red]
 monitoring_local_dir: "{{ out }}/local"
 web_display_source: "{{ playbook_dir }}/../roles/web/files/display"
+wifi_ssid: "Home;net\\1"
+wifi_password: "secret pass\\word"

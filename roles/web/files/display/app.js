@@ -33,7 +33,9 @@ const state = {
   tab: null,         // cluster name or "alerts"
   node: null,        // open node on the detail page
   charts: null,      // data of the detail page
-  touched: Date.now(),
+  touched: Date.now(),     // for the return to the first tab
+  idleSince: Date.now(),   // for the calm page
+  saverMinute: 0,
 };
 
 // --- Small helpers ----------------------------------------------------------
@@ -117,6 +119,7 @@ function combine(results) {
   const nodes = {};
   for (const row of results.known) {
     if (!clusters[row.cluster]) continue;
+    if (row.cluster === state.config.standalone && !state.config.standaloneNodes.includes(row.node)) continue;
     const key = `${row.cluster}/${row.node}`;
     nodes[key] = { key, cluster: row.cluster, name: row.node, online: online.has(key) };
     clusters[row.cluster].nodes.push(nodes[key]);
@@ -360,6 +363,44 @@ function openNode(node) {
   }).catch(console.error);
 }
 
+// --- Calm page against burn-in ---------------------------------------------
+// The brightness itself is set by the service display-dimmer on the Raspberry Pi,
+// after the same time (kiosk_dim_after).
+
+const saver = document.getElementById('saver');
+
+function drawSaver() {
+  const { clusters, alerts } = state.data;
+  const row = (...items) => el('div', { className: 'row' }, ...items);
+  const names = state.config.clusters.map((name) => named(clusters[name].level, name));
+  const { standalone } = state.config;
+  if (clusters[standalone].nodes.length) names.push(named(clusters[standalone].level, 'Other Pis'));
+  const offline = !document.getElementById('banner').hidden;
+  const block = el('div', {}, el('strong', { textContent: time(new Date()) }), row(...names));
+  if (offline) block.append(row(named('critical', 'No connection to the database')));
+  else if (alerts.length) block.append(row(named(alerts[0].severity, `${alerts.length} alert${alerts.length > 1 ? 's' : ''}`)));
+  saver.replaceChildren(block);
+  // Another place every minute, so no pixel shows the same thing for long
+  block.style.left = `${Math.random() * Math.max(0, saver.clientWidth - block.offsetWidth - 20) + 10}px`;
+  block.style.top = `${Math.random() * Math.max(0, saver.clientHeight - block.offsetHeight - 20) + 10}px`;
+}
+
+function updateSaver() {
+  const after = state.config?.saverAfter;
+  if (!after || !state.data || Date.now() - state.idleSince < after * 1000) return;
+  const minute = Math.floor(Date.now() / 60000);
+  if (saver.hidden || minute !== state.saverMinute) {
+    saver.hidden = false;
+    state.saverMinute = minute;
+    drawSaver();
+  }
+}
+
+// The touch that wakes the display does nothing else.
+function wake() { saver.hidden = true; }
+saver.addEventListener('click', wake);
+saver.addEventListener('pointerup', () => setTimeout(wake, 300));   // after a swipe there is no click
+
 // --- Start ------------------------------------------------------------------
 
 function tick() {
@@ -368,9 +409,10 @@ function tick() {
     state.touched = Date.now();
     openTab(null);
   }
+  updateSaver();
 }
 
-document.addEventListener('pointerdown', () => { state.touched = Date.now(); });
+document.addEventListener('pointerdown', () => { state.touched = state.idleSince = Date.now(); });
 document.addEventListener('contextmenu', (event) => event.preventDefault());
 setInterval(tick, 1000);
 tick();
