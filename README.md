@@ -133,6 +133,8 @@ ansible-playbook -i inventory/home.yml site.yml
 ansible-playbook -i inventory/home.yml history-import.yml -e history_file=local/history/<file>
 ```
 
+- **With wifi:** the new Raspberry Pi needs the cable for its first `site.yml`. Leave out `ansible_host` and
+  `ansible_ssh_common_args` in that run, then continue with step 3 of [Use wifi](#use-wifi).
 - Nothing changes on the clusters: they send to the name, not to the address. They keep unsent metrics for a while and send them later.
 - Export only the last days with `-e history_days=7`. Importing twice does no harm.
 - Keep the same `victoriametrics_version` on both sides; the export format can change between versions.
