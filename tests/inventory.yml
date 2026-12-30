@@ -5,9 +5,9 @@ all:
   children:
     monitoring_server:
       hosts:
-        rpi4-monitor:
+        monitor-pi:
           ansible_host: 192.0.2.1
     monitored_pis:
       hosts:
-        rpi4-05:
+        netboot-server:
           ansible_host: 192.0.2.5

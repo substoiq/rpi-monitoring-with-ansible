@@ -94,7 +94,7 @@ The alert "Cluster sends no metrics" starts 5 minutes after you add the name, un
 Only for the monitoring server, chosen in the inventory. The cable is needed for the first run of `site.yml`.
 
 1. Read the wifi MAC address: `ssh <pi> cat /sys/class/net/wlan0/address`. Give it its own fixed address and name in your
-   router, for example `rpi4-monitor-wifi`.
+   router, for example `monitor-pi-wifi`.
 2. Add to `vars` in the inventory and run `site.yml`, with the cable connected:
 
    ```yaml
@@ -108,9 +108,9 @@ Only for the monitoring server, chosen in the inventory. The cable is needed for
 4. Let Ansible use the wifi name from now on:
 
    ```yaml
-        rpi4-monitor:
-          ansible_host: rpi4-monitor-wifi
-          ansible_ssh_common_args: "-o HostKeyAlias=rpi4-monitor"   # same SSH key as over the cable
+        monitor-pi:
+          ansible_host: monitor-pi-wifi
+          ansible_ssh_common_args: "-o HostKeyAlias=monitor-pi"   # same SSH key as over the cable
    ```
 
 5. Check with `ansible -i inventory/home.yml all -m ping` and take the cable out.

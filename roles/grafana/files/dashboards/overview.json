@@ -2562,7 +2562,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "unifi"
+              "options": "controller"
             },
             "properties": [
               {
@@ -2592,7 +2592,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "pihole"
+              "options": "adblocker"
             },
             "properties": [
               {
@@ -4263,7 +4263,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "unifi"
+              "options": "controller"
             },
             "properties": [
               {
@@ -4293,7 +4293,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "pihole"
+              "options": "adblocker"
             },
             "properties": [
               {
@@ -4867,7 +4867,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "unifi"
+              "options": "controller"
             },
             "properties": [
               {
@@ -4897,7 +4897,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "pihole"
+              "options": "adblocker"
             },
             "properties": [
               {

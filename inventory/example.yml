@@ -38,9 +38,9 @@ all:
   children:
     monitoring_server:
       hosts:
-        rpi4-monitor:                   # must be the host name of the Raspberry Pi
+        monitor-pi:                   # must be the host name of the Raspberry Pi
           ansible_host: 192.168.100.20  # IP address or host name
     monitored_pis:                      # other Raspberry Pis outside a cluster
       hosts:
-        rpi4-05:
+        netboot-server:
           ansible_host: 192.168.100.5

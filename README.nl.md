@@ -94,7 +94,7 @@ De melding "Cluster sends no metrics" begint 5 minuten nadat je de naam toevoegt
 Alleen voor de monitoringserver, te kiezen in de inventory. Voor de eerste keer `site.yml` is de kabel nodig.
 
 1. Lees het MAC-adres van de wifi: `ssh <pi> cat /sys/class/net/wlan0/address`. Geef dat in je router een eigen vast
-   adres en een eigen naam, bijvoorbeeld `rpi4-monitor-wifi`.
+   adres en een eigen naam, bijvoorbeeld `monitor-pi-wifi`.
 2. Zet dit bij `vars` in de inventory en draai `site.yml`, met de kabel aangesloten:
 
    ```yaml
@@ -108,9 +108,9 @@ Alleen voor de monitoringserver, te kiezen in de inventory. Voor de eerste keer 
 4. Laat Ansible voortaan de wifi-naam gebruiken:
 
    ```yaml
-        rpi4-monitor:
-          ansible_host: rpi4-monitor-wifi
-          ansible_ssh_common_args: "-o HostKeyAlias=rpi4-monitor"   # dezelfde SSH-sleutel als via de kabel
+        monitor-pi:
+          ansible_host: monitor-pi-wifi
+          ansible_ssh_common_args: "-o HostKeyAlias=monitor-pi"   # dezelfde SSH-sleutel als via de kabel
    ```
 
 5. Controleer met `ansible -i inventory/home.yml all -m ping` en haal de kabel eruit.

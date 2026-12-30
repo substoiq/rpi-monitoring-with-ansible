@@ -114,21 +114,21 @@ else
         check "display cannot write" same 403 "$(status -X POST 'http://127.0.0.1:18080/api/v1/query?query=1')"
         check "sending metrics needs a password" same 401 "$(status -X POST https://monitor.test:18443/ingest/api/v1/write)"
         # 400: password accepted, but the test message is empty
-        check "sending metrics with a password" same 400 "$(status -X POST -u "red:$(cat "$WORK/local/ingest-red.txt")" https://monitor.test:18443/ingest/api/v1/write)"
+        check "sending metrics with a password" same 400 "$(status -X POST -u "prod:$(cat "$WORK/local/ingest-prod.txt")" https://monitor.test:18443/ingest/api/v1/write)"
         if [[ -z "$VMAGENT" ]]; then skip "vmagent"; else
-            # A cluster that claims to be blue, but logs in as red
+            # A cluster that claims to be dev, but logs in as prod
             cat >"$WORK/agent.yml" <<YAML
-global: {scrape_interval: 1s, external_labels: {cluster: blue}}
+global: {scrape_interval: 1s, external_labels: {cluster: dev}}
 scrape_configs: [{job_name: agent-test, static_configs: [{targets: ["127.0.0.1:18428"]}]}]
 YAML
-            printf %s "$(cat "$WORK/local/ingest-red.txt")" >"$WORK/password"
+            printf %s "$(cat "$WORK/local/ingest-prod.txt")" >"$WORK/password"
             "$VMAGENT" -httpListenAddr=127.0.0.1:18430 -promscrape.config="$WORK/agent.yml" -remoteWrite.tmpDataPath="$WORK/agent" \
                 -remoteWrite.url=https://127.0.0.1:18443/ingest/api/v1/write -remoteWrite.tlsServerName=monitor.test \
-                -remoteWrite.tlsCAFile="$WORK/tls.crt" -remoteWrite.basicAuth.username=red \
+                -remoteWrite.tlsCAFile="$WORK/tls.crt" -remoteWrite.basicAuth.username=prod \
                 -remoteWrite.basicAuth.passwordFile="$WORK/password" >"$WORK/agent.log" 2>&1 & PIDS+=($!)
             sleep 6
-            check "metrics from vmagent arrive" same 1 "$(value 18428 'count(up{job="agent-test",cluster="red"})')"
-            check "a cluster cannot use the name of another one" same none-found "$(value 18428 'count(up{job="agent-test",cluster="blue"})')-found"
+            check "metrics from vmagent arrive" same 1 "$(value 18428 'count(up{job="agent-test",cluster="prod"})')"
+            check "a cluster cannot use the name of another one" same none-found "$(value 18428 'count(up{job="agent-test",cluster="dev"})')-found"
         fi
     fi
 fi
